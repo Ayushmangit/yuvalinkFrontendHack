@@ -7,68 +7,67 @@ export default function StepVerification() {
   const [certificate, setCertificate] = useState(null);
   const [livePhoto, setLivePhoto] = useState(null);
   const [consent, setConsent] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = (e) => {
     e.preventDefault();
 
     if (!consent) {
-      alert("Please confirm consent to proceed");
+      setError("Please confirm the verification consent checkbox to proceed.");
       return;
     }
-
-    // 🔐 BACKEND READY PAYLOAD
-    // POST /api/volunteer/onboarding/verify
-    // body: FormData
-    // certificate, livePhoto, consent
 
     navigate("/onboarding/pending");
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8">
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
-      {/* Skill / Training Certificate */}
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Skill / Training Certificate (if any)
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+        <label className="block text-sm font-semibold text-slate-800 mb-1">
+          Skill / Training Certificate (Optional)
         </label>
+        <p className="text-xs text-slate-500 mb-3">
+          Helps administrators assign higher responder tiers faster.
+        </p>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="file"
             id="certificate"
             onChange={(e) => setCertificate(e.target.files[0])}
             className="hidden"
           />
-
           <label
             htmlFor="certificate"
-            className="cursor-pointer px-5 py-2.5 rounded-lg border
-                       border-gray-300 bg-white text-gray-700
-                       hover:bg-gray-50 transition font-medium"
+            className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition"
           >
-            📄 Upload Certificate
+            <i className="bi bi-file-earmark-arrow-up text-sky-600" />
+            <span>Upload Certificate</span>
           </label>
 
           {certificate && (
-            <span className="text-sm text-gray-600 truncate max-w-xs">
+            <span className="text-xs font-medium text-slate-600 truncate max-w-xs">
               {certificate.name}
             </span>
           )}
         </div>
-
-        <p className="text-xs text-gray-500 mt-1">
-          Optional — helps admin assign higher tier faster
-        </p>
       </div>
 
-      {/* Live Photo */}
-      <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Live Photo (for identity confirmation)
+      <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+        <label className="block text-sm font-semibold text-slate-800 mb-1">
+          Live Photo (Identity Confirmation)
         </label>
+        <p className="text-xs text-slate-500 mb-3">
+          Used strictly to prevent duplicate accounts. Not shared publicly.
+        </p>
 
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="file"
             accept="image/*"
@@ -76,53 +75,45 @@ export default function StepVerification() {
             onChange={(e) => setLivePhoto(e.target.files[0])}
             className="hidden"
           />
-
           <label
             htmlFor="livePhoto"
-            className="cursor-pointer px-5 py-2.5 rounded-lg border
-                       border-gray-300 bg-white text-gray-700
-                       hover:bg-gray-50 transition font-medium"
+            className="cursor-pointer inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 transition"
           >
-            📸 Capture / Upload Photo
+            <i className="bi bi-camera text-sky-600" />
+            <span>Capture / Upload Photo</span>
           </label>
 
           {livePhoto && (
-            <span className="text-sm text-gray-600 truncate max-w-xs">
+            <span className="text-xs font-medium text-slate-600 truncate max-w-xs">
               {livePhoto.name}
             </span>
           )}
         </div>
-
-        <p className="text-xs text-gray-500 mt-1">
-          Used only to prevent duplicate accounts. Not shared publicly.
-        </p>
       </div>
 
-      {/* Consent */}
-      <div className="flex items-start gap-3">
+      <label className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 cursor-pointer">
         <input
           type="checkbox"
           checked={consent}
-          onChange={(e) => setConsent(e.target.checked)}
-          className="mt-1 h-4 w-4 accent-blue-600"
+          onChange={(e) => {
+            setConsent(e.target.checked);
+            setError("");
+          }}
+          className="mt-1 h-4 w-4 accent-sky-600"
         />
-        <p className="text-sm text-gray-700">
-          I confirm that the information provided is true and I consent to
-          identity verification for safety purposes.
-        </p>
-      </div>
+        <span className="text-sm text-slate-700 leading-relaxed">
+          I confirm that the information provided is accurate and I consent to
+          identity verification for emergency safety purposes.
+        </span>
+      </label>
 
-      {/* Submit */}
-      <div className="pt-4">
-        <button
-          type="submit"
-          className="w-full bg-blue-600 text-white py-3 rounded-lg
-                     font-semibold hover:bg-blue-700 transition"
-        >
-          Submit for Verification
-        </button>
-      </div>
-
+      <button
+        type="submit"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-emerald-600 py-3 text-sm font-semibold text-white shadow-md hover:brightness-110 transition"
+      >
+        <i className="bi bi-shield-check" />
+        <span>Submit for Verification</span>
+      </button>
     </form>
   );
 }

@@ -4,39 +4,36 @@ export default function VerificationPending() {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-[60vh] flex items-center justify-center">
-      <div className="bg-white rounded-xl shadow-lg p-8 max-w-md text-center">
+    <div className="py-8 flex items-center justify-center">
+      <div className="max-w-md text-center space-y-5">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
+          <i className="bi bi-hourglass-split text-3xl" />
+        </div>
 
-        <div className="text-5xl mb-4">⏳</div>
-
-        <h2 className="text-2xl font-bold text-gray-800 mb-3">
-          Verification in Progress
-        </h2>
-
-        <p className="text-gray-600 mb-6">
-          Thank you for registering with <strong>YuvaLink</strong>.
-          <br />
-          Your profile is currently under review by our verification team.
-        </p>
-
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg px-4 py-3 mb-4">
-          <p className="text-sm text-yellow-800 font-medium">
-            Current Status: Pending Approval
+        <div>
+          <h2 className="font-display text-2xl font-extrabold text-slate-900">
+            Verification in Progress
+          </h2>
+          <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+            Thank you for registering with <strong>YuvaLink</strong>. Your
+            responder profile is currently under review by our verification team.
           </p>
         </div>
 
-        <p className="text-xs text-gray-500 mb-6">
-          You’ll be notified once your profile is approved.
-          <br />
-          Please do not create duplicate accounts.
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+          Current Status: Pending Approval
+        </div>
+
+        <p className="text-xs text-slate-500">
+          You’ll be notified once your profile is approved. Please do not create duplicate accounts.
         </p>
 
-        {/* IMPORTANT: NO LOGOUT, NO AUTH CHECK */}
         <button
           onClick={() => navigate("/")}
-          className="text-blue-600 text-sm font-medium hover:underline"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0F1C2E] px-6 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
         >
-          Go to Home
+          <i className="bi bi-house" />
+          <span>Return to Home</span>
         </button>
       </div>
     </div>
