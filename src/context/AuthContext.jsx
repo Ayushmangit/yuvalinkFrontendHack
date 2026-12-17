@@ -70,9 +70,23 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const refreshUser = async () => {
+    const activeToken = localStorage.getItem("token");
+    if (!activeToken) return;
+    try {
+      const res = await meRequest(activeToken);
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+      }
+    } catch (err) {
+      console.error("Failed to refresh user:", err);
+    }
+  };
+
   return (
     <AuthContext.Provider
-      value={{ user, token, role: user?.role, login, register, logout, loading }}
+      value={{ user, token, role: user?.role, login, register, logout, refreshUser, loading }}
     >
       {!loading && children}
     </AuthContext.Provider>
