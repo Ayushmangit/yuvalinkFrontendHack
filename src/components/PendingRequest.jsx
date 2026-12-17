@@ -1,171 +1,174 @@
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 
-export default function PendingRequestsTable() {
-  /* ================= STATES ================= */
-  const [requests, setRequests] = useState([]);
-  const [loading, setLoading] = useState(true);
-
+export default function PendingRequestsTable({
+  requests = [],
+  loading,
+  onVerified,
+}) {
+  const { token } = useAuth();
   const [search, setSearch] = useState("");
   const [city, setCity] = useState("All");
-  const [skill, setSkill] = useState("All");
+  const [tierByUser, setTierByUser] = useState({});
+  const [verifyingId, setVerifyingId] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
-  /* ================= API / DUMMY DATA ================= */
-  useEffect(() => {
-    // 🔹 ABHI DUMMY DATA (user-filled forms)
-    const dummyData = [
-      {
-        id: "R001",
-        name: "Suresh Kumar",
-        email: "suresh@email.com",
-        city: "Delhi",
-        skills: "Medical Aid",
-        formId: "FORM101",
-      },
-      {
-        id: "R002",
-        name: "Anjali Mehta",
-        email: "anjali@email.com",
-        city: "Mumbai",
-        skills: "Logistics",
-        formId: "FORM102",
-      },
-      {
-        id: "R003",
-        name: "Ravi Singh",
-        email: "ravi@email.com",
-        city: "Pune",
-        skills: "Rescue Operations",
-        formId: "FORM103",
-      },
-      {
-        id: "R004",
-        name: "Kiran Patel",
-        email: "kiran@email.com",
-        city: "Bangalore",
-        skills: "First Aid",
-        formId: "FORM104",
-      },
-    ];
+  const cityOptions = useMemo(() => {
+    const unique = new Set(requests.map((r) => (r.city || "").trim()).filter(Boolean));
+    return ["All", ...Array.from(unique)];
+  }, [requests]);
 
-    setTimeout(() => {
-      setRequests(dummyData);
-      setLoading(false);
-    }, 500);
-
-    /* ================= FUTURE BACKEND =================
-    fetch("https://api.yuvalink.com/admin/pending-requests")
-      .then(res => res.json())
-      .then(data => {
-        setRequests(data);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-    =================================================== */
-  }, []);
-
-  /* ================= FILTER LOGIC ================= */
   const filteredRequests = requests.filter((r) => {
+    const name = (r.fullName || r.name || "").toLowerCase();
+    const email = (r.email || "").toLowerCase();
+    const skills = (r.skills || "").toLowerCase();
     const matchSearch =
-      r.name.toLowerCase().includes(search.toLowerCase()) ||
-      r.email.toLowerCase().includes(search.toLowerCase());
-
-    const matchCity = city === "All" || r.city === city;
-    const matchSkill = skill === "All" || r.skills === skill;
-
-    return matchSearch && matchCity && matchSkill;
+      name.includes(search.toLowerCase()) ||
+      email.includes(search.toLowerCase()) ||
+      skills.includes(search.toLowerCase());
+    const matchCity =
+      city === "All" || (r.city || "").trim().toLowerCase() === city.toLowerCase();
+    return matchSearch && matchCity;
   });
 
-  /* ================= FORM VIEW HANDLER ================= */
-  const handleViewForm = (formId) => {
-    // 🔹 future: open form modal / navigate
-    console.log("Open form:", formId);
+  const handleVerify = async (volunteerId) => {
+    const tier = tierByUser[volunteerId] || "2";
+    try {
+      setVerifyingId(volunteerId);
+      setFeedback(null);
+      const res = await fetch(
+        `http://localhost:3333/auth/volunteers/${volunteerId}/verify`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ verification: "verified", tier }),
+        }
+      );
+
+      if (!res.ok) {
+        setFeedback({ type: "error", text: "Failed to verify volunteer." });
+        return;
+      }
+
+      setFeedback({
+        type: "success",
+        text: `Volunteer #${volunteerId} verified at Tier-${tier}.`,
+      });
+      onVerified?.();
+    } catch (err) {
+      console.error(err);
+      setFeedback({ type: "error", text: "Server error verifying volunteer." });
+    } finally {
+      setVerifyingId(null);
+    }
   };
 
-  /* ================= UI ================= */
   if (loading) {
     return (
-      <div className="text-center py-10 text-gray-500">
-        Loading pending requests...
+      <div className="py-12 text-center text-sm text-slate-500">
+        Loading pending verification requests...
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* SEARCH + FILTERS */}
-      <div className="flex gap-4">
-        <input
-          type="text"
-          placeholder="Search requests..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="flex-1 border rounded-xl px-4 py-2 outline-none"
-        />
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <i className="bi bi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" />
+          <input
+            type="text"
+            placeholder="Search by name, email, or skill..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 py-2.5 text-sm focus:border-sky-500 focus:bg-white focus:outline-none"
+          />
+        </div>
 
         <select
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          className="border rounded-xl px-4 py-2"
+          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-700"
         >
-          <option value="All">All Cities</option>
-          <option value="Mumbai">Mumbai</option>
-          <option value="Delhi">Delhi</option>
-          <option value="Bangalore">Bangalore</option>
-          <option value="Pune">Pune</option>
-        </select>
-
-        <select
-          value={skill}
-          onChange={(e) => setSkill(e.target.value)}
-          className="border rounded-xl px-4 py-2"
-        >
-          <option value="All">All Skills</option>
-          <option value="Medical Aid">Medical Aid</option>
-          <option value="Logistics">Logistics</option>
-          <option value="Rescue Operations">Rescue Operations</option>
-          <option value="First Aid">First Aid</option>
+          {cityOptions.map((c) => (
+            <option key={c} value={c}>
+              {c === "All" ? "All Cities" : c}
+            </option>
+          ))}
         </select>
       </div>
 
-      {/* TABLE */}
-      <div className="bg-white rounded-xl overflow-hidden">
-        <table className="w-full">
-          <thead className="bg-gray-50 border-b">
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            feedback.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-700"
+          }`}
+        >
+          {feedback.text}
+        </div>
+      )}
+
+      <div className="overflow-x-auto rounded-2xl border border-slate-200">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
-              <th className="p-4 text-left text-blue-700">Request ID</th>
-              <th className="p-4 text-left text-blue-700">Name</th>
-              <th className="p-4 text-left text-blue-700">Email</th>
-              <th className="p-4 text-left text-blue-700">City</th>
-              <th className="p-4 text-left text-blue-700">Skills</th>
-              <th className="p-4 text-left text-blue-700">Form</th>
+              <th className="px-4 py-3.5 text-left">ID</th>
+              <th className="px-4 py-3.5 text-left">Name</th>
+              <th className="px-4 py-3.5 text-left">Email</th>
+              <th className="px-4 py-3.5 text-left">City</th>
+              <th className="px-4 py-3.5 text-left">Skills</th>
+              <th className="px-4 py-3.5 text-left">Assign Tier & Approve</th>
             </tr>
           </thead>
-
-          <tbody>
+          <tbody className="divide-y divide-slate-100 bg-white">
             {filteredRequests.length === 0 ? (
               <tr>
-                <td colSpan="6" className="p-6 text-center text-gray-500">
-                  No pending requests found
+                <td colSpan="6" className="px-4 py-10 text-center text-slate-500">
+                  All registered volunteers are verified!
                 </td>
               </tr>
             ) : (
               filteredRequests.map((r) => (
-                <tr key={r.id} className="border-b last:border-none">
-                  <td className="p-4">{r.id}</td>
-                  <td className="p-4">{r.name}</td>
-                  <td className="p-4">{r.email}</td>
-                  <td className="p-4">{r.city}</td>
-                  <td className="p-4">{r.skills}</td>
-
-                  {/* FORM ICON */}
-                  <td className="p-4">
-                    <button
-                      onClick={() => handleViewForm(r.formId)}
-                      title="View Submitted Form"
-                      className="text-blue-600 hover:scale-110 transition"
-                    >
-                      <i className="bi bi-file-earmark-text-fill text-lg"></i>
-                    </button>
+                <tr key={r.id} className="hover:bg-slate-50/80 transition">
+                  <td className="px-4 py-3.5 font-mono-code text-xs text-slate-500">
+                    #{r.id}
+                  </td>
+                  <td className="px-4 py-3.5 font-semibold text-slate-900">
+                    {r.fullName || r.name}
+                  </td>
+                  <td className="px-4 py-3.5 text-slate-600">{r.email}</td>
+                  <td className="px-4 py-3.5 text-slate-700">{r.city}</td>
+                  <td className="px-4 py-3.5">
+                    <span className="inline-flex rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-medium text-sky-700">
+                      {r.skills}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={tierByUser[r.id] || "2"}
+                        onChange={(e) =>
+                          setTierByUser((prev) => ({ ...prev, [r.id]: e.target.value }))
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                      >
+                        <option value="1">Tier 1 (Helper)</option>
+                        <option value="2">Tier 2 (Field Lead)</option>
+                        <option value="3">Tier 3 (Specialist)</option>
+                      </select>
+                      <button
+                        onClick={() => handleVerify(r.id)}
+                        disabled={verifyingId === r.id}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition"
+                      >
+                        {verifyingId === r.id ? "..." : "Verify"}
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
