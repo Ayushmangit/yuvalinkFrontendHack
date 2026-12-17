@@ -1,52 +1,53 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DetailsModal from "./DetailsModal";
 import { useAuth } from "../context/AuthContext";
 
-export default function NewsFeed({ onViewAll, onDataLoaded }) {
+export default function NewsFeed({ onViewAll, onDataLoaded, onActivate }) {
   const [news, setNews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const { token } = useAuth()
+  const { token } = useAuth();
   const [showModal, setShowModal] = useState(false);
   const [selectedIncident, setSelectedIncident] = useState(null);
   const [city, setCity] = useState("");
+  const [statusMsg, setStatusMsg] = useState(null);
+  const onDataLoadedRef = useRef(onDataLoaded);
 
-  // ================= FETCH NEWS =================
   useEffect(() => {
-    fetch(
-      "https://newsapi.org/v2/everything?q=(India OR Assam OR Uttarakhand OR Bihar OR Kerala OR Odisha) AND (earthquake OR flood OR cyclone OR landslide)&language=en&sortBy=publishedAt&apiKey=60b5954d65694e3182b0aeffa60036e6"
-    )
-      .then((res) => res.json())
+    onDataLoadedRef.current = onDataLoaded;
+  }, [onDataLoaded]);
+
+  useEffect(() => {
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    fetch("http://localhost:3333/news", { headers })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("News fetch failed"))))
       .then((data) => {
         const articles = data.articles || [];
         setNews(articles);
-        onDataLoaded && onDataLoaded(articles);
+        onDataLoadedRef.current?.(articles);
         setLoading(false);
       })
       .catch((err) => {
         console.error("News API error:", err);
         setLoading(false);
       });
-  }, []);
+  }, [token]);
 
   const handleActivate = async (item) => {
-
     if (!token) {
-      alert("Not authenticated. Please login again.");
+      setStatusMsg({ type: "error", text: "Not authenticated. Please sign in again." });
       return;
     }
 
     if (!city || city.trim() === "") {
-      alert("City is required!");
+      setStatusMsg({ type: "error", text: "City is required to activate an incident." });
       return;
     }
 
     const payload = {
       name: item.title,
-      description: item.description,
+      description: item.description || "No description provided",
       city: city.trim(),
     };
-
-    console.log("PAYLOAD SENDING 👉", payload);
 
     try {
       const res = await fetch("http://localhost:3333/incidents", {
@@ -59,103 +60,135 @@ export default function NewsFeed({ onViewAll, onDataLoaded }) {
       });
 
       const data = await res.json();
-      console.log("BACKEND RESPONSE 👉", data);
 
       if (!res.ok) {
-        alert(data.message || "Activation failed");
+        setStatusMsg({ type: "error", text: data.message || "Activation failed." });
         return;
       }
 
       setShowModal(false);
       setCity("");
-      alert("Incident Activated ✅");
+      setStatusMsg({ type: "success", text: `Incident activated for ${payload.city}.` });
     } catch (err) {
       console.error("ERROR 👉", err);
-      alert("Server error");
+      setStatusMsg({ type: "error", text: "Server error while activating incident." });
     }
   };
 
-  if (loading) {
-    return (
-      <p className="text-center text-gray-500 py-6">
-        Loading live disaster feed...
-      </p>
-    );
-  }
-
   return (
-    <div className="w-full">
+    <div className="w-full space-y-5">
       {/* HEADER */}
-      <div className="flex justify-between items-center mb-4 px-4">
-        <h3 className="text-lg font-bold text-gray-800">
-          Live Disaster Feed
-        </h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500 animate-pulse" />
+            <h3 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+              Live Disaster Feed
+            </h3>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Real-time emergency alerts across India ready for admin verification
+          </p>
+        </div>
 
         <button
           onClick={onViewAll}
-          className="bg-[#1F3347] text-white
-                     px-4 py-2 rounded-lg text-sm
-                     hover:translate-x-1 transition"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0F1C2E] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 transition"
         >
-          View All
+          <span>View All ({news.length})</span>
+          <i className="bi bi-arrow-right" />
         </button>
       </div>
 
-      {/* FEED ROW */}
-      <div className="flex gap-6 overflow-x-auto pb- scrollbar-hide">
-        {news.slice(0, 5).map((item, i) => (
-          <div
-            key={i}
-            className="min-w-[260px] max-w-[280px] h-[300px]
-                       bg-white rounded-2xl
-                       border border-black
-                       p-2 shadow-md
-                       flex flex-col"
-          >
-            <h4 className="font-bold text-base mb-3 line-clamp-3">
-              {item.title}
-            </h4>
+      {statusMsg && (
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-sm font-medium ${
+            statusMsg.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-red-200 bg-red-50 text-red-800"
+          }`}
+        >
+          {statusMsg.text}
+        </div>
+      )}
 
-            <p className="text-gray-600 text-sm mb-2 line-clamp-3">
-              {item.description || "No description available"}
-            </p>
+      {/* FEED CONTENT */}
+      {loading ? (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[0, 1, 2].map((skeleton) => (
+            <div
+              key={skeleton}
+              className="h-64 rounded-2xl border border-slate-200 bg-slate-100 animate-pulse p-5"
+            />
+          ))}
+        </div>
+      ) : news.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-sm text-slate-500">
+          No live disaster feed articles returned right now.
+        </div>
+      ) : (
+        <div className="flex gap-5 overflow-x-auto pb-2 yl-scroll">
+          {news.slice(0, 6).map((item, i) => (
+            <article
+              key={i}
+              className="min-w-[290px] max-w-[310px] flex flex-col rounded-2xl border border-slate-200 bg-slate-50/60 p-5 hover:border-sky-300 hover:bg-white hover:shadow-md transition"
+            >
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 truncate">
+                  <i className="bi bi-exclamation-circle-fill text-[10px]" />
+                  {item.source?.name || "News Alert"}
+                </span>
+                <span className="font-mono-code text-[11px] text-slate-400 shrink-0">
+                  {new Date(item.publishedAt).toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </span>
+              </div>
 
-            {item.url && (
-              <a
-                href={item.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-600 text-xs font-semibold
-                           hover:underline mb-2 inline-block"
-              >
-                More info →
-              </a>
-            )}
+              <h4 className="font-display font-bold text-slate-900 text-base leading-snug mb-2 line-clamp-3">
+                {item.title}
+              </h4>
 
-            <span className="text-xs text-gray-500 mb-4">
-              {item.source?.name} •{" "}
-              {new Date(item.publishedAt).toLocaleTimeString()}
-            </span>
+              <p className="text-slate-600 text-xs leading-relaxed mb-4 line-clamp-3">
+                {item.description || "No description available."}
+              </p>
 
-            <div className="mt-auto flex justify-center">
-              <button
-                onClick={() => {
-                  setSelectedIncident(item);
-                  setShowModal(true);
-                }}
-                className="px-4 py-2 rounded-full
-                           bg-gradient-to-r
-                           from-blue-600 to-green-700
-                           text-white text-sm"
-              >
-                Activate
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+              <div className="mt-auto flex items-center justify-between gap-2 pt-3 border-t border-slate-200">
+                {item.url ? (
+                  <a
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-sky-600 hover:text-sky-700 hover:underline"
+                  >
+                    More info →
+                  </a>
+                ) : (
+                  <span />
+                )}
 
-      {/* ================= MODAL ================= */}
+                <button
+                  onClick={() => {
+                    if (onActivate) {
+                      onActivate(item);
+                    } else {
+                      setSelectedIncident(item);
+                      setShowModal(true);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-sky-600 to-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:brightness-110 transition"
+                >
+                  <i className="bi bi-lightning-charge-fill" />
+                  <span>Activate</span>
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+
+      {/* FALLBACK MODAL IF ONACTIVATE NOT PROVIDED */}
       {showModal && selectedIncident && (
         <DetailsModal
           title="Activate Incident"
@@ -169,45 +202,24 @@ export default function NewsFeed({ onViewAll, onDataLoaded }) {
               <span className="font-semibold">Title:</span>
               <p>{selectedIncident.title}</p>
             </div>
-
             <div>
               <span className="font-semibold">Description:</span>
               <p>{selectedIncident.description || "N/A"}</p>
             </div>
-
             <div>
-              <span className="font-semibold">Source:</span>
-              <p>{selectedIncident.source?.name}</p>
-            </div>
-
-            <div>
-              <span className="font-semibold">Published:</span>
-              <p>
-                {new Date(
-                  selectedIncident.publishedAt
-                ).toLocaleString()}
-              </p>
-            </div>
-
-            <div className="mt-6">
-              <label className="block font-semibold mb-1">
-                Enter City
-              </label>
+              <label className="block font-semibold mb-1">Enter City</label>
               <input
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="e.g. Guwahati"
-                className="w-full border rounded px-3 py-2"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2"
               />
             </div>
-
-            <div className="flex justify-end mt-6">
+            <div className="flex justify-end pt-2">
               <button
                 onClick={() => handleActivate(selectedIncident)}
-                className="px-6 py-2 rounded
-                           bg-gradient-to-r from-blue-600 to-green-700
-                           text-white"
+                className="rounded-xl bg-gradient-to-r from-sky-600 to-emerald-600 px-6 py-2 text-white font-semibold"
               >
                 Activate Incident
               </button>

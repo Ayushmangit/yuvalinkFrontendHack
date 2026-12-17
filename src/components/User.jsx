@@ -1,54 +1,69 @@
 import { useAuth } from "../context/AuthContext";
 import LogoutButton from "./LogoutButton";
-/**
- *
- * @param {[TODO:type]} [TODO:name] - [TODO:description]
- * @param {[TODO:type]} [TODO:name].isOpen - [TODO:description]
- * @param {[TODO:type]} [TODO:name].onClose - [TODO:description]
- * @returns {[TODO:type]} [TODO:description]
- */
-export default function User({ isOpen, onClose }) {
 
-  const { user } = useAuth()
+export default function User({ isOpen, onClose }) {
+  const { user } = useAuth();
   if (!isOpen) return null;
 
+  const displayName = user?.fullName || "Admin User";
+  const initials = displayName
+    .split(" ")
+    .map((n) => n[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm
-                    z-[999] flex items-center justify-center">
-
-      <div className="w-[400px] bg-white rounded-2xl p-6 shadow-2xl relative">
-
-        {/* CLOSE */}
+    <div
+      className="fixed inset-0 z-[999] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+      >
         <button
           onClick={onClose}
-          className="absolute top-3 right-3 text-gray-500 hover:text-black"
+          className="absolute top-4 right-4 flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition"
+          aria-label="Close profile"
         >
-          ✕
+          <i className="bi bi-x-lg text-xs" />
         </button>
 
-        {/* PROFILE INFO */}
-
-        <div className="flex flex-col items-center gap-4">
-
-          <div className="w-24 h-24 rounded-full bg-[#1F3347]
-                          flex items-center justify-center
-                          text-white text-3xl font-bold">
-            A
+        <div className="flex flex-col items-center text-center">
+          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-[#0F1C2E] to-sky-600 text-2xl font-extrabold text-white shadow-lg">
+            {initials || "YL"}
           </div>
 
-          <h3 className="text-xl font-bold">{user.fullName} </h3>
-          <p className="text-gray-500 text-sm">{user.email}</p>
+          <h3 className="mt-4 font-display text-xl font-bold text-slate-900">
+            {displayName}
+          </h3>
+          <p className="text-sm text-slate-500">{user?.email || "Not signed in"}</p>
 
-          <div className="w-full border-t pt-4 space-y-2 text-sm">
-            <p><strong>Role:</strong> {user.role}</p>
-            <p><strong>Location:</strong> India</p>
-            <p><strong>Status:</strong> {user.status}</p>
+          <div className="mt-6 w-full rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3 text-sm text-left">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">Role</span>
+              <span className="rounded-full bg-sky-100 px-3 py-0.5 text-xs font-semibold capitalize text-sky-700">
+                {user?.role || "admin"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">Region</span>
+              <span className="font-medium text-slate-800">{user?.city || "India"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">Status</span>
+              <span className="rounded-full bg-emerald-100 px-3 py-0.5 text-xs font-semibold capitalize text-emerald-700">
+                {user?.status || "active"}
+              </span>
+            </div>
           </div>
-          <LogoutButton />
 
+          <div className="mt-6 w-full flex justify-center">
+            <LogoutButton className="w-full" />
+          </div>
         </div>
       </div>
-    </div >
+    </div>
   );
 }
-
