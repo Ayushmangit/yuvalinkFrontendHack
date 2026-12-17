@@ -1,263 +1,343 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import DetailsModal from "../components/DetailsModal";
 import VolunteerSideBar from "../components/VolunteerSideBar";
-
 import ProfileStrip from "../components/ProfileStrip";
 import DashboardCards from "../components/DashboardCards";
 import TasksSection from "../components/TasksSection";
 import TeamDetails from "../components/TeamDetails";
 import ActivityHistory from "../components/ActivityHistory";
+import Chat from "../components/Chat";
 import { useAuth } from "./AuthContext";
 
+const FIELD_SLIDES = [
+  {
+    src: "/d3.jpg",
+    tag: "Field Operations",
+    title: "Active Mission Readiness",
+    subtitle: "Review assigned incidents, confirm deployment, and coordinate with your squad lead.",
+  },
+  {
+    src: "/d4.jpg",
+    tag: "Medical & Aid",
+    title: "Skill-Matched Relief Tasks",
+    subtitle: "Assignments are prioritized based on your city and verified skill tier.",
+  },
+  {
+    src: "/d5.jpg",
+    tag: "Squad Coordination",
+    title: "Structured 15-Member Response Teams",
+    subtitle: "Stay connected with your designated unit commander during active relief.",
+  },
+  {
+    src: "/d6.jpg",
+    tag: "Safety First",
+    title: "Verified Responder Accountability",
+    subtitle: "Track completed missions and feedback across every relief deployment.",
+  },
+];
+
+const INITIAL_TEAM = {
+  teamName: "Relief Operations Unit - Alpha",
+  category: "Medical & Logistics Support",
+  role: "Field Coordinator",
+  leaderName: "District Control Room",
+  leaderContact: "+91-112 (Emergency Desk)",
+};
+
 export default function VolunteerDashboard() {
+  const { user, token, logout, refreshUser } = useAuth();
+  const navigate = useNavigate();
 
-    // const { user} = useAuth()
-    const { user, logout } = useAuth();
-    const [volunteer, setVolunteer] = useState(null)
-    const [isVerified] = useState(true);
+  const [activeModal, setActiveModal] = useState(null);
+  const [index, setIndex] = useState(0);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [togglingStatus, setTogglingStatus] = useState(false);
+  const [incidents, setIncidents] = useState([]);
+  const [activities, setActivities] = useState([]);
+  const [chatExpanded, setChatExpanded] = useState(false);
 
-    const [activeModal, setActiveModal] = useState(null);
+  const loadVolunteerData = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [incRes, actRes] = await Promise.all([
+        fetch("http://localhost:3333/incidents", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        fetch("http://localhost:3333/auth/activity", {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
 
-    const handleLogout = async () => {
-    await logout();              // AuthContext logout
-    window.location.href = "/login";
+      if (incRes.ok) {
+        const incData = await incRes.json();
+        setIncidents(Array.isArray(incData) ? incData : []);
+      }
+      if (actRes.ok) {
+        const actData = await actRes.json();
+        setActivities(Array.isArray(actData) ? actData : []);
+      }
+    } catch (err) {
+      console.error("Failed loading volunteer data", err);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    loadVolunteerData();
+  }, [loadVolunteerData]);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
   };
 
-
-    // if (!isVerified) {
-    //     return <VerificationPending />;
-    // }
-
-    useEffect(() => {
-        if (user) {
-            setVolunteer({
-                role: user.role ?? "Volunteer",
-                name: user.fullName,
-                verified: user.verification,
-                tier: user.tier ?? "tier-2",
-                status: user.status ?? "Inactive",
-            })
-        }
-    }, [user])
-
-    const [dashboardStats, setDashboardStats] = useState({
-        verified: true,
-        activeTasks: 0,
-        tier: "Tier-2",
-        status: "Available",
-    });
-
-    const [teamDetails, setTeamDetails] = useState({
-        teamName: "Relief Operations Unit - Alpha",
-        category: "Medical & Logistics Support",
-        role: "Field Coordinator",
-        leaderName: "Captain Anil Verma",
-        leaderContact: "+91-98765-43210"
-    });
-
-    const [activityHistory, setActivityHistory] = useState([
-        {
-            date: "2025-12-20",
-            incident: "Flood Relief - Kerala",
-            task: "Medical Aid Distribution",
-            status: "Completed",
-            feedback: "Submitted",
+  const handleToggleAvailability = async () => {
+    if (!token) return;
+    const nextStatus = user?.status === "active" ? "inactive" : "active";
+    try {
+      setTogglingStatus(true);
+      const res = await fetch("http://localhost:3333/auth/availability", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
         },
-        {
-            date: "2025-12-15",
-            incident: "Fire Response - Mumbai",
-            task: "Evacuation Support",
-            status: "Completed",
-            feedback: "Pending",
-        },
-        {
-            date: "2025-12-12",
-            incident: "Cyclone Relief - Odisha",
-            task: "Food Packet Distribution",
-            status: "Completed",
-            feedback: "Submitted",
-        },
-        {
-            date: "2025-12-09",
-            incident: "Landslide Response - Himachal",
-            task: "Rescue & First Aid",
-            status: "Completed",
-            feedback: "Reviewed",
-        },
-        {
-            date: "2025-12-05",
-            incident: "Heatwave Assistance - Rajasthan",
-            task: "Water Supply Management",
-            status: "Completed",
-            feedback: "Submitted",
-        },
-        {
-            date: "2025-11-30",
-            incident: "Earthquake Response - Nepal Border",
-            task: "Temporary Shelter Setup",
-            status: "Completed",
-            feedback: "Approved",
-        },
-  ]);
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        await refreshUser?.();
+      }
+    } catch (err) {
+      console.error("Availability toggle failed", err);
+    } finally {
+      setTogglingStatus(false);
+    }
+  };
 
-    const images = [
-        "/d3.jpg",
-        "/d4.jpg",
-        "/d5.jpg",
-        "/d6.jpg",
+  const next = () => setIndex((prev) => (prev + 1) % FIELD_SLIDES.length);
+  const prev = () =>
+    setIndex((prev) => (prev === 0 ? FIELD_SLIDES.length - 1 : prev - 1));
 
-    ];
-    const [index, setIndex] = useState(0);
-    const [activeBg, setActiveBg] = useState(images[0]);
-    const [sidebarOpen, setSidebarOpen] = useState(false);
+  const activeSlide = FIELD_SLIDES[index];
+  const isVerified = user?.verification === "verified" || Boolean(user?.verified);
+  const activeTasksCount = user?.activeTasks ?? 0;
+  const tierLabel = user?.tier ? `Tier-${user.tier}` : "Tier-1";
+  const isActive = user?.status === "active";
+  const availabilityStatus = isActive ? "Available" : "Offline";
 
-    const next = () => {
-        setIndex(prev => {
-            const newIndex = (prev + 1) % images.length;
-            setActiveBg(images[newIndex]);
-            return newIndex;
-        });
-    };
-    const prev = () => {
-        setIndex((index) => {
-            const newIndex = index === 0 ? images.length - 1 : index - 1;
-            setIndex(newIndex);
-            setActiveBg(images[newIndex]);
-            return newIndex;
-        });
-    };
-    return (
-        <>
-            <div
-                className="relative h-screen bg-cover bg-center transition-all duration-700"
-                style={{ backgroundImage: `url(${activeBg})` }}
-            >
-                <div className="absolute inset-0 bg-gradient-to-r from-black/40 to-black/20"></div>
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+      <VolunteerSideBar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onNavigate={(section) => {
+          setSidebarOpen(false);
+          if (section === "logout") {
+            handleLogout();
+            return;
+          }
+          if (section === "top") {
+            setActiveModal(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+          setActiveModal(section);
+        }}
+      />
 
-                <button
-                    className="fixed top-2 left-2 z-[60] w-[50px] h-[44px] flex items-center justify-center bg-[#1F3347] rounded-xl backdrop-blur-md"
-                    onClick={() => setSidebarOpen(true)}
-                >
-                    <i className="bi bi-list fs-1 text-white"></i>
-                </button>
-
-                <div className="absolute top-5 left-1/2 -translate-x-1/2 z-10">
-                    <div className="bg-[#1F3347]/90 backdrop-blur-md px-12 py-6 rounded-2xl">
-                        <h1 className="text-4xl font-bold text-white">
-                            Yuvalink
-                        </h1>
-                    </div>
-                </div>
-            </div>
-
-
-            <div className="realtive bg-[#1F3347] pt-35 pb-32">
-                <div className="relative mx-auto -mt-[85vh] w-[72%] bg-white rounded-2xl shadow-2xl p-6 ">
-                    <div className="relative max-w-[1100px] mx-auto h-[300px] p-8">
-                        <button onClick={prev}
-                            className="absolute left-4 top-1/2 -translate-y-1/2
-                    w-12 h-12 rounded-full
-                    bg-black/40 backdrop-blur-md
-                    flex items-center justify-center
-                    text-white text-2xl hover:scale-110 transition">
-                            <i className="bi bi-arrow-left"></i>
-                        </button>
-                        <img src={images[index]}
-                            className="w-full h-full object-contain rounded-[20%]"
-                            alt="carousel"
-                        />
-                        <button onClick={next}
-                            className="absolute right-4 top-1/2 -translate-y-1/2
-                    w-12 h-12 rounded-full
-                    bg-black/40 backdrop-blur-md
-                    flex items-center justify-center
-                    text-white text-2xl hover:scale-110 transition" >
-                            <i className="bi bi-arrow-right"></i>
-                        </button>
-                    </div>
-
-                    <div className="space-y-8 mt-6">
-                       {/* <ProfileStrip {...volunteer} /> */}
-                        <DashboardCards
-                            verified={user.verified}
-                            activeTasks={user.activeTasks}
-                            tier={user.tier}
-                            status={user.status} />
-                        <div id="tasks"><TasksSection /></div>
-                        <div id="team"><TeamDetails {...teamDetails} /></div>
-                        <div id="history"><ActivityHistory activities={activityHistory} /></div>
-                    </div>
-                </div>
-            </div>
-
-            {/* <Sidebar 
-            isOpen={sidebarOpen}
-            onClose={ () => setSidebarOpen(false)}
-        /> */}
-            {/* POPUP (SIDEBAR CLICK) */}
-            {["tasks","team","history"].includes(activeModal) && (
-              <DetailsModal
-                title=""
-                onClose={() => setActiveModal(null)}
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-20">
+        {/* TOP HEADER */}
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/85 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 py-3.5 gap-3">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition"
+                aria-label="Open navigation"
               >
-                {activeModal === "tasks" && (
-                  <div className="px-6 [&_*]:text-base md:[&_*]:text-lg">
-                    <TasksSection />
-                  </div>
-                )}
-                {activeModal === "team" && (
-                  <div className="px-6 [&_*]:text-base md:[&_*]:text-lg">
-                    <TeamDetails {...teamDetails} />
-                  </div>
-                )}
-                {activeModal === "history" && (
-                  <div className="px-6 [&_*]:text-base md:[&_*]:text-lg">
-                    <ActivityHistory activities={activityHistory} />
-                  </div>
-                )}
-              </DetailsModal>
-            )}
+                <i className="bi bi-list text-xl" />
+              </button>
 
-            <VolunteerSideBar
-                isOpen={sidebarOpen}
-                onClose={() => setSidebarOpen(false)} onNavigate={(section) => {
-                    setSidebarOpen(false);
-                    
-                    if (section === "logout") {
-                      handleLogout();
-                      return;
-                    }
-
-                    if (section === "top") {
-                      setActiveModal(null);   // home = no popup
-                      return;
-                    }
-
-                    setActiveModal(section);
-
-                }}
-
-               
-
-            />
-
-            <section className="bg-[#1F3347] py-20 px-[12%] text-center">
-                <h2 className="text-white font-bold mb-4 text-[#2b5c8a]">About YuvaLink</h2>
-                <p className="text-lg leading-relaxed text-white max-w-5xl mx-auto"> Yuvalink is a comprehensive volunteer mangement platform dedicated to connecting passionate individuals with meaningful disaster relief and community service opportunites across India.We believe in the power of collective action and coordinate volunteers with the skills needed to make real impact during critical times.</p>
-            </section>
-
-            <footer className="bg-[#183a55] py-10 text-center">
-                <div className="flex justify-center gap-10 text-white text-base mb-5">
-                    <span className="cursor-pointer hover:underline">Privacy Policy</span>
-                    <span className="cursor-pointer hover:underline">Terms of Service</span>
-                    <span className="cursor-pointer hover:underline">Contact Us</span>
-                    <span className="cursor-pointer hover:underline">Partner Sites</span>
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F1C2E] to-emerald-600 text-white shadow-sm">
+                  <i className="bi bi-shield-fill-check" />
                 </div>
-                <p className="text-white/70 text-sm">
-                    2025 YuvaLink.ALL rights reserved.
-                </p>
-            </footer>
+                <div>
+                  <h1 className="font-display text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                    YuvaLink Volunteer Hub
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    Field Missions, Squad Chat & Activity Log
+                  </p>
+                </div>
+              </div>
+            </div>
 
-        </>
-    );
+            <div className="flex items-center gap-2.5">
+              <button
+                onClick={handleToggleAvailability}
+                disabled={togglingStatus}
+                className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                  isActive
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                    : "border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
+                  }`}
+                />
+                <span>{togglingStatus ? "Updating..." : availabilityStatus}</span>
+              </button>
+
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+              >
+                <i className="bi bi-box-arrow-right text-red-500" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+          {/* HERO BANNER */}
+          <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-[#0B1523] shadow-lg">
+            <div className="relative h-52 sm:h-60 w-full">
+              <img
+                src={activeSlide.src}
+                alt={activeSlide.title}
+                className="h-full w-full object-cover opacity-50 transition-all duration-700"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-[#070E17]/95 via-[#0B1523]/75 to-transparent" />
+
+              <div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-8">
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-300 backdrop-blur-md">
+                    <i className="bi bi-geo-alt-fill" />
+                    {activeSlide.tag}
+                  </span>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={prev}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/30 text-white backdrop-blur-md hover:bg-white/20 transition"
+                      aria-label="Previous slide"
+                    >
+                      <i className="bi bi-chevron-left" />
+                    </button>
+                    <button
+                      onClick={next}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/30 text-white backdrop-blur-md hover:bg-white/20 transition"
+                      aria-label="Next slide"
+                    >
+                      <i className="bi bi-chevron-right" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="max-w-2xl">
+                  <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-white">
+                    {activeSlide.title}
+                  </h2>
+                  <p className="mt-1.5 text-sm sm:text-base text-slate-300">
+                    {activeSlide.subtitle}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <ProfileStrip
+            role={user?.role || "Volunteer"}
+            name={user?.fullName || "Field Responder"}
+            verified={isVerified}
+            tier={tierLabel}
+            status={availabilityStatus}
+            city={user?.city}
+          />
+
+          <DashboardCards
+            verified={isVerified}
+            activeTasks={activeTasksCount}
+            tier={tierLabel}
+            status={availabilityStatus}
+          />
+
+          {/* TASKS + TEAM & CHAT GRID */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div id="tasks" className="lg:col-span-7">
+              <TasksSection
+                onTaskUpdated={() => {
+                  loadVolunteerData();
+                  refreshUser?.();
+                }}
+              />
+            </div>
+            <div className="lg:col-span-5 space-y-6">
+              <div id="team">
+                <TeamDetails {...INITIAL_TEAM} />
+              </div>
+              <Chat
+                expanded={chatExpanded}
+                onExpand={() => setChatExpanded(true)}
+                onClose={() => setChatExpanded(false)}
+                incidents={incidents}
+                title="Squad & Control Room Chat"
+              />
+            </div>
+          </div>
+
+          <div id="history">
+            <ActivityHistory activities={activities} />
+          </div>
+        </main>
+
+        <footer className="mt-10 border-t border-slate-200 bg-white">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+              <p className="font-display text-sm font-bold text-slate-900">
+                YuvaLink Volunteer Network
+              </p>
+              <p className="mt-1 text-xs text-slate-500">
+                Coordinating trained community responders across India during critical emergencies.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-5 text-xs text-slate-500">
+              <span className="hover:text-slate-800 cursor-pointer">Privacy Policy</span>
+              <span className="hover:text-slate-800 cursor-pointer">Terms of Service</span>
+              <span className="hover:text-slate-800 cursor-pointer">Contact Us</span>
+              <span className="text-slate-400">© 2025 YuvaLink</span>
+            </div>
+          </div>
+        </footer>
+      </div>
+
+      {["tasks", "team", "history"].includes(activeModal) && (
+        <DetailsModal
+          title={
+            activeModal === "tasks"
+              ? "Assigned Tasks & Missions"
+              : activeModal === "team"
+              ? "Squad & Team Details"
+              : "Activity History"
+          }
+          onClose={() => setActiveModal(null)}
+        >
+          {activeModal === "tasks" && (
+            <TasksSection
+              onTaskUpdated={() => {
+                loadVolunteerData();
+                refreshUser?.();
+              }}
+            />
+          )}
+          {activeModal === "team" && <TeamDetails {...INITIAL_TEAM} />}
+          {activeModal === "history" && <ActivityHistory activities={activities} />}
+        </DetailsModal>
+      )}
+    </div>
+  );
 }
